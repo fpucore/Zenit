@@ -335,13 +335,6 @@ toggle_opacity()
   fi
 } #}}
 
-
-# Warn about rename of compton to picom
-case "$0" in
-  *compton-trans*)  echo "Warning: compton has been renamed, please use picom-trans instead" >&2;;
-esac
-
-
 # Check if both xwininfo and xprop are available
 if ! command -v xprop >/dev/null || ! command -v xwininfo >/dev/null
 then

@@ -2,6 +2,7 @@
 // Copyright (c) 2011-2013, Christopher Jeffrey
 // Copyright (c) 2013 Richard Grenville <pyxlcy@gmail.com>
 // Copyright (c) 2018 Yuxuan Shui <yshuiv7@gmail.com>
+// Copyright (c) 2026 Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
 
 #include <ctype.h>
 #include <dlfcn.h>
@@ -29,95 +30,6 @@
 #include "config.h"
 
 struct debug_options global_debug_options;
-
-const char *xdg_config_home(void) {
-	char *xdgh = getenv("XDG_CONFIG_HOME");
-	char *home = getenv("HOME");
-	const char *default_dir = "/.config";
-
-	if (!xdgh) {
-		if (!home) {
-			return NULL;
-		}
-
-		xdgh = mstrjoin(home, default_dir);
-	} else {
-		xdgh = strdup(xdgh);
-	}
-
-	return xdgh;
-}
-
-char **xdg_config_dirs(void) {
-	char *xdgd = getenv("XDG_CONFIG_DIRS");
-	size_t count = 0;
-
-	if (!xdgd) {
-		xdgd = "/etc/xdg";
-	}
-
-	for (int i = 0; xdgd[i]; i++) {
-		if (xdgd[i] == ':') {
-			count++;
-		}
-	}
-
-	// Store the string and the result pointers together so they can be
-	// freed together
-	char **dir_list = cvalloc(sizeof(char *) * (count + 2) + strlen(xdgd) + 1);
-	auto dirs = strcpy((char *)dir_list + sizeof(char *) * (count + 2), xdgd);
-	auto path = dirs;
-
-	for (size_t i = 0; i < count; i++) {
-		dir_list[i] = path;
-		path = strchr(path, ':');
-		*path = '\0';
-		path++;
-	}
-	dir_list[count] = path;
-
-	size_t fill = 0;
-	for (size_t i = 0; i <= count; i++) {
-		if (dir_list[i][0] == '/') {
-			dir_list[fill] = dir_list[i];
-			fill++;
-		}
-	}
-
-	dir_list[fill] = NULL;
-
-	return dir_list;
-}
-
-TEST_CASE(xdg_config_dirs) {
-	auto old_var = getenv("XDG_CONFIG_DIRS");
-	if (old_var) {
-		old_var = strdup(old_var);
-	}
-	unsetenv("XDG_CONFIG_DIRS");
-
-	auto result = xdg_config_dirs();
-	TEST_STREQUAL(result[0], "/etc/xdg");
-	TEST_EQUAL(result[1], NULL);
-	free(result);
-
-	setenv("XDG_CONFIG_DIRS", ".:.:/etc/xdg:.:/:", 1);
-	result = xdg_config_dirs();
-	TEST_STREQUAL(result[0], "/etc/xdg");
-	TEST_STREQUAL(result[1], "/");
-	TEST_EQUAL(result[2], NULL);
-	free(result);
-
-	setenv("XDG_CONFIG_DIRS", ":", 1);
-	result = xdg_config_dirs();
-	TEST_EQUAL(result[0], NULL);
-	free(result);
-
-	if (old_var) {
-		setenv("XDG_CONFIG_DIRS", old_var, 1);
-		free(old_var);
-	}
-}
 
 /**
  * Parse a long number.
@@ -438,45 +350,44 @@ void *parse_numeric_prefix(const char *src, const char **end, void *user_data) {
 	return (void *)val;
 }
 
-/// Search for auxiliary file under a base directory
-static char *locate_auxiliary_file_at(const char *base, const char *scope, const char *file) {
+/* Search for auxiliary file under a base dir */
+static char *locate_auxiliary_file_at(const char *base, const char *scope,
+                                      const char *file) {
 	scoped_charp path = mstrjoin(base, scope);
 	mstrextend(&path, "/");
 	mstrextend(&path, file);
+
 	if (access(path, O_RDONLY) == 0) {
 		// Canonicalize path to avoid duplicates
 		char *abspath = realpath(path, NULL);
 		return abspath;
 	}
+
 	return NULL;
 }
 
-/**
- * Get a path of an auxiliary file to read, could be a shader file, or any supplementary
- * file.
+/*
+ * Get a path to an auxiliary file, such as a shader, plugin or include.
  *
- * Follows the XDG specification to search for the shader file in configuration locations.
- *
- * The search order is:
- *   1) If an absolute path is given, use it directly.
- *   2) Search for the file directly under `include_dir`.
- *   3) Search for the file in the XDG configuration directories, under path
- *      /Zenit/<scope>/
+ * Search order:
+ *   1) Absolute path, if supplied.
+ *   2) Relative to the configuration file's directory.
+ *   3) $HOME/.config/Zenit/<scope>/
  */
-char *locate_auxiliary_file(const char *scope, const char *path, const char *include_dir) {
+char *locate_auxiliary_file(const char *scope, const char *path,
+                            const char *include_dir) {
 	if (!path || strlen(path) == 0) {
 		return NULL;
 	}
 
-	// Filename is absolute path, so try to load from there
+	// Absolute path
 	if (path[0] == '/') {
 		if (access(path, O_RDONLY) == 0) {
 			return realpath(path, NULL);
 		}
 	}
 
-	// First try to load file from the include directory (i.e. relative to the
-	// config file)
+	// Relative to the configuration file
 	if (include_dir && strlen(include_dir)) {
 		char *ret = locate_auxiliary_file_at(include_dir, "", path);
 		if (ret) {
@@ -484,28 +395,16 @@ char *locate_auxiliary_file(const char *scope, const char *path, const char *inc
 		}
 	}
 
-	// Fall back to searching in user config directory
-	scoped_charp picom_scope = mstrjoin("/Zenit/", scope);
-	scoped_charp config_home = (char *)xdg_config_home();
-	if (config_home) {
-		char *ret = locate_auxiliary_file_at(config_home, picom_scope, path);
-		if (ret) {
-			return ret;
-		}
+	// User configuration directory
+	const char *home = getenv("HOME");
+	if (!home || !*home) {
+		return NULL;
 	}
 
-	// Fall back to searching in system config directory
-	auto config_dirs = xdg_config_dirs();
-	for (int i = 0; config_dirs[i]; i++) {
-		char *ret = locate_auxiliary_file_at(config_dirs[i], picom_scope, path);
-		if (ret) {
-			free(config_dirs);
-			return ret;
-		}
-	}
-	free(config_dirs);
+	scoped_charp config_home = mstrjoin(home, "/.config");
+	scoped_charp zenit_scope = mstrjoin("/Zenit/", scope);
 
-	return NULL;
+	return locate_auxiliary_file_at(config_home, zenit_scope, path);
 }
 
 struct debug_options_entry {
@@ -632,7 +531,7 @@ void *parse_window_shader_prefix_with_cwd(const char *src, const char **end, voi
 }
 
 bool load_plugin(const char *name, const char *include_dir) {
-	scoped_charp path = locate_auxiliary_file("plugins", optarg, include_dir);
+	scoped_charp path = locate_auxiliary_file("plugins", name, include_dir);
 	void *handle = NULL;
 	if (!path) {
 		handle = dlopen(name, RTLD_LAZY);

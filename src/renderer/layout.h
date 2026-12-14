@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) Yuxuan Shui <yshuiv7@gmail.com>
+// Copyright (c) 2026 Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
 
 #pragma once
 #include <pixman.h>
@@ -56,7 +57,6 @@ struct layer {
 	// TODO(yshui) make opaqueness/blur finer grained maybe? to support
 	// things like blur-background-frame
 	// region_t opaque_region;
-	// region_t blur_region;
 };
 
 /// Layout of windows at a specific frame

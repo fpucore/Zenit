@@ -1,15 +1,17 @@
 # Zenit
 
-__Zenit__ is a compositor for X, and a fork of picom.
+__Zenit__ is a compositor for X11.
 
-Zenit is included as the default compositor for H-Linux.
+Zenit is included as the default compositor for GNU Operating System / H-Linux.
 
 ---
 
 ### FEATURES
 
-* Some redundant code removed
-* More to come
+* Code modernization
+* Deprecated, redundant and orphan code cleanups
+* XDG-independent configurations
+* Targeted build (Openbox)
 
 ---
 
@@ -37,8 +39,9 @@ To build the documents, you need `asciidoctor`.
 ### BUILD
 
 ```bash
-$ meson setup build
-$ ninja -C build
+> meson setup build
+
+> ninja -C build
 ```
 
 The newly built binary can be found in `build/src`
@@ -48,7 +51,7 @@ Note: If you have libraries and/or headers installed at non-default location (eg
 You can do that by setting the `CPPFLAGS` and `LDFLAGS` environment variables when running `meson`. Like this:
 
 ```bash
-$ LDFLAGS="-L/path/to/libraries" CPPFLAGS="-I/path/to/headers" meson setup build
+> LDFLAGS="-L/path/to/libraries" CPPFLAGS="-I/path/to/headers" meson setup build
 ```
 
 ---
@@ -56,7 +59,7 @@ $ LDFLAGS="-L/path/to/libraries" CPPFLAGS="-I/path/to/headers" meson setup build
 ### INSTALL
 
 ``` bash
-$ ninja -C build install
+> ninja -C build install
 ```
 
 Default install prefix is `/usr/local`, you can change it with `meson configure -Dprefix=<path> build`
@@ -77,4 +80,3 @@ For more information please see the individual source files for details.
 Chris McGimpsey-Jones (2026)
 
 chrisjones.unixmen@gmail.com
-

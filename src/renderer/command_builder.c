@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) Yuxuan Shui <yshuiv7@gmail.com>
+// Copyright (c) 2026 Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
 
 #include <picom/backend.h>
 #include <picom/types.h>

@@ -1,4 +1,4 @@
-project('Zenit', 'c', version: '0.2.0',
+project('Zenit', 'c', version: '0.3.0',
         default_options: ['c_std=c11', 'warning_level=1'])
 
 cc = meson.get_compiler('c')
@@ -27,25 +27,6 @@ add_global_arguments('-DPICOM_FULL_VERSION="v'+meson.project_version()+'"', lang
 
 if get_option('buildtype') == 'release'
 	add_global_arguments('-DNDEBUG', language: 'c')
-endif
-
-if get_option('sanitize')
-	sanitizers = ['address', 'undefined']
-	if cc.has_argument('-fsanitize=integer')
-		sanitizers += ['integer']
-	endif
-	if cc.has_argument('-fsanitize=nullability')
-		sanitizers += ['nullability']
-	endif
-	add_global_arguments('-fsanitize='+','.join(sanitizers), language: 'c')
-	add_global_link_arguments('-fsanitize='+','.join(sanitizers), language: 'c')
-	if cc.has_argument('-fno-sanitize=unsigned-integer-overflow')
-		add_global_arguments('-fno-sanitize=unsigned-integer-overflow', language: 'c')
-	endif
-	if cc.has_argument('-fno-sanitize=unsigned-shift-base')
-		# uthash does a lot of this
-		add_global_arguments('-fno-sanitize=unsigned-shift-base', language: 'c')
-	endif
 endif
 
 if get_option('llvm_coverage')
@@ -115,13 +96,3 @@ picom_pc = pkgconf.generate(
   requires: [ 'pixman-1', 'xcb' ],
   subdirs: 'picom',
 )
-
-if get_option('compton')
-	install_data('compton.desktop', install_dir: 'share/applications')
-	install_data('media/icons/48x48/compton.png',
-                     install_dir: 'share/icons/hicolor/48x48/apps')
-	install_data('media/compton.svg',
-                     install_dir: 'share/icons/hicolor/scalable/apps')
-
-	meson.add_install_script('meson/install.sh')
-endif

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2012-2014 Richard Grenville <pyxlcy@gmail.com>
 // Copyright (c) 2018 Yuxuan Shui <yshuiv7@gmail.com>
+// Copyright (c) 2026 Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
 
 #include <limits.h>
 #include <stdio.h>
@@ -41,84 +42,40 @@ static inline int lcfg_lookup_bool(const config_t *config, const char *path, boo
 	return ret;
 }
 
-/// Search for config file under a base directory
+/* Funcs of the config file */
 FILE *open_config_file_at(const char *base, char **out_path) {
-	static const char *config_paths[] = {"/picom.conf", "/picom/picom.conf",
-	                                     "/compton.conf", "/compton/compton.conf"};
-	for (size_t i = 0; i < ARR_SIZE(config_paths); i++) {
-		char *path = mstrjoin(base, config_paths[i]);
-		FILE *ret = fopen(path, "r");
-		if (ret && out_path) {
-			*out_path = path;
-		} else {
-			free(path);
-		}
-		if (ret) {
-			if (strstr(config_paths[i], "compton")) {
-				log_warn("This compositor has been renamed to \"picom\", "
-				         "the old config file paths is deprecated. "
-				         "Please replace the \"compton\"s in the path "
-				         "with \"picom\"");
-			}
-			return ret;
-		}
-	}
-	return NULL;
+    char *path = mstrjoin(base, "/Zenit/Zenit.conf");
+    FILE *ret = fopen(path, "r");
+
+    if (ret && out_path) {
+        *out_path = path;
+    } else {
+        free(path);
+    }
+
+    return ret;
 }
 
-/**
- * Get a file stream of the configuration file to read.
- *
- * Follows the XDG specification to search for the configuration file.
- */
-FILE *open_config_file(const char *cpath, char **ppath) {
-	static const char config_filename_legacy[] = "/.compton.conf";
+FILE *open_config_file(const char *cpath, char **out_path) {
+    if (cpath) {
+        FILE *ret = fopen(cpath, "r");
+        if (ret && out_path) {
+            *out_path = strdup(cpath);
+        }
+        return ret;
+    }
 
-	if (cpath) {
-		FILE *ret = fopen(cpath, "r");
-		if (ret && ppath) {
-			*ppath = strdup(cpath);
-		}
-		return ret;
-	}
+    const char *home = getenv("HOME");
+    if (!home || !*home) {
+        log_error("HOME is not set; cannot locate Zenit configuration.");
+        return NULL;
+    }
 
-	// First search for config file in user config directory
-	auto config_home = xdg_config_home();
-	if (config_home) {
-		auto ret = open_config_file_at(config_home, ppath);
-		free((void *)config_home);
-		if (ret) {
-			return ret;
-		}
-	}
+    char *config_dir = mstrjoin(home, "/.config");
+    FILE *ret = open_config_file_at(config_dir, out_path);
+    free(config_dir);
 
-	// Fall back to legacy config file in user home directory
-	const char *home = getenv("HOME");
-	if (home && strlen(home)) {
-		auto path = mstrjoin(home, config_filename_legacy);
-		auto ret = fopen(path, "r");
-		if (ret && ppath) {
-			*ppath = path;
-		} else {
-			free(path);
-		}
-		if (ret) {
-			return ret;
-		}
-	}
-
-	// Fall back to config file in system config directory
-	auto config_dirs = xdg_config_dirs();
-	for (int i = 0; config_dirs[i]; i++) {
-		auto ret = open_config_file_at(config_dirs[i], ppath);
-		if (ret) {
-			free(config_dirs);
-			return ret;
-		}
-	}
-	free(config_dirs);
-
-	return NULL;
+    return ret;
 }
 
 /**
@@ -1010,12 +967,6 @@ bool parse_config_libconfig(options_t *opt, const char *config_file) { /*NOLINT(
 		opt->shadow_green = rgb.green;
 		opt->shadow_blue = rgb.blue;
 	}
-	// --shadow-exclude-reg
-	if (config_lookup_string(&cfg, "shadow-exclude-reg", &sval)) {
-		log_error("shadow-exclude-reg is deprecated. Please use "
-		          "clip-shadow-above for more flexible shadow exclusion.");
-		goto out;
-	}
 	// --inactive-opacity-override
 	if (lcfg_lookup_bool(&cfg, "inactive-opacity-override", &opt->inactive_opacity_override) &&
 	    !list_is_empty(&opt->rules)) {
@@ -1044,11 +995,6 @@ bool parse_config_libconfig(options_t *opt, const char *config_file) { /*NOLINT(
 	// --detect-rounded-corners
 	lcfg_lookup_bool(&cfg, "detect-rounded-corners", &opt->detect_rounded_corners);
 	// --crop-shadow-to-monitor
-	if (lcfg_lookup_bool(&cfg, "xinerama-shadow-crop", &opt->crop_shadow_to_monitor)) {
-		log_warn("xinerama-shadow-crop is deprecated. Use crop-shadow-to-monitor "
-		         "instead.");
-		record_problematic_option(opt, "xinerama-shadow-crop");
-	}
 	lcfg_lookup_bool(&cfg, "crop-shadow-to-monitor", &opt->crop_shadow_to_monitor);
 	// --detect-client-opacity
 	lcfg_lookup_bool(&cfg, "detect-client-opacity", &opt->detect_client_opacity);

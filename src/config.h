@@ -2,6 +2,7 @@
 // Copyright (c) 2011-2013, Christopher Jeffrey
 // Copyright (c) 2013 Richard Grenville <pyxlcy@gmail.com>
 // Copyright (c) 2018 Yuxuan Shui <yshuiv7@gmail.com>
+// Copyright (c) 2026 Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
 
 #pragma once
 
@@ -545,9 +546,6 @@ char *must_use locate_auxiliary_file(const char *scope, const char *path,
                                      const char *include_dir);
 int must_use parse_blur_method(const char *src);
 void parse_debug_options(struct debug_options *);
-
-const char *xdg_config_home(void);
-char **xdg_config_dirs(void);
 
 /// Parse a configuration file from default location.
 ///

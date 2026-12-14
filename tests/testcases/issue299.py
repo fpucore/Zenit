@@ -46,6 +46,7 @@ def create_client_window(name):
     return client_win
 
 loop = asyncio.get_event_loop()
+asyncio.set_event_loop(loop)
 bus = loop.run_until_complete(MessageBus().connect())
 
 cmid = conn.generate_id()
